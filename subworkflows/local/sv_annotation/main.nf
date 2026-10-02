@@ -21,7 +21,7 @@ workflow SV_ANNOTATION {
     if (params.annotsv_annotations == 'install') {
         ANNOTSV_INSTALLANNOTATIONS()
         
-        annotations = ANNOTSV_INSTALLANNOTATIONS.out.annotations
+        annotations = ANNOTSV_INSTALLANNOTATIONS.out.annotations.map{ it -> [ [id:it.baseName], it ] }.collect()
     } else {
         annotations = params.annotsv_annotations ? channel.fromPath(params.annotsv_annotations).map{ it -> [ [id:it.baseName], it ] }.collect() : channel.empty()
     }
