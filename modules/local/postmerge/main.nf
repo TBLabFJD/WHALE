@@ -17,11 +17,17 @@ process POSTMERGE {
     def prefix = task.ext.prefix ?: "${meta.id}"
 
     """
+    # Cabecera del primer BED de entrada. Todos los *_MERGE escriben cabecera,
+    # incluso cuando no hay llamadas (try/except en Python).
     grep '#chr' \$(ls *.bed | head -n 1) > header.txt
 
     for sv_type in BND DEL DUP INS INV
     do
-        cat *\${sv_type}*.bed | grep -v '#chr' | sort -k 1,1 -k2,2n | uniq > ${prefix}_\${sv_type}_tmp.bed
+        # awk en vez de grep -v: grep -v devuelve 1 si no imprime nada
+        # (ficheros con solo cabecera) y, con pipefail + set -e, aborta el proceso.
+        # awk devuelve 0 siempre.
+        # Ref: https://unix.stackexchange.com/q/330660
+        cat *\${sv_type}*.bed | awk '!/^#chr/' | sort -k 1,1 -k2,2n | uniq > ${prefix}_\${sv_type}_tmp.bed
         cat header.txt ${prefix}_\${sv_type}_tmp.bed > ${prefix}_\${sv_type}_merged_gt_tmp.bed
         awk 'BEGIN{FS=OFS="\\t"}
         {
@@ -37,10 +43,12 @@ process POSTMERGE {
         } 1' ${prefix}_\${sv_type}_merged_gt_tmp.bed > ${prefix}_\${sv_type}_merged_gt.bed
     done
 
-    grep '#chr' \$(ls *merged_gt.bed | head -n 1) > header.txt
-    
-    cat *merged_gt.bed | grep -v '#chr' | sort -k 1,1 -k2,2n > ${prefix}_merged_tmp.bed
-    
-    cat header.txt ${prefix}_merged_tmp.bed > ${prefix}_merged_final.bed
+    # Fichero distinto de header.txt: si el shell tiene noclobber (-C),
+    # sobrescribir un fichero existente con '>' falla.
+    grep '#chr' \$(ls *merged_gt.bed | head -n 1) > header_final.txt
+
+    cat *merged_gt.bed | awk '!/^#chr/' | sort -k 1,1 -k2,2n > ${prefix}_merged_tmp.bed
+
+    cat header_final.txt ${prefix}_merged_tmp.bed > ${prefix}_merged_final.bed
     """
 }

@@ -71,12 +71,12 @@ workflow VARIANTPIPELINE {
         channel.value([ [id: 'selected_intervals'], [] ])
 
     if (params.step == 'mapping') {
-        FASTQC (
-            samplesheet
-        )
+        //FASTQC (
+        //    samplesheet
+        //)
 
-        ch_multiqc_files = ch_multiqc_files.mix( FASTQC.out.zip.collect{ _meta, zip -> zip } )
-        ch_versions = ch_versions.mix(FASTQC.out.versions.first())
+        //ch_multiqc_files = ch_multiqc_files.mix( FASTQC.out.zip.collect{ _meta, zip -> zip } )
+        //ch_versions = ch_versions.mix(FASTQC.out.versions.first())
 
         MINIMAP2_ALIGN (
             samplesheet,
@@ -244,7 +244,8 @@ workflow VARIANTPIPELINE {
     if (params.snv_annotation == true) {
         SNV_ANNOTATION (
             merged_vcf, 
-            fasta
+            fasta, 
+            params.maf
         )
     }
 

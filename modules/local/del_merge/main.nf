@@ -29,9 +29,27 @@ process DEL_MERGE {
     
     file_pairs = [("${het_del_sorted}", "${het_del_merged}"), ("${hom_del_sorted}", "${hom_del_merged}")]
     
+    column_order = [
+    "#chr", "start", "end", "program_id", "sv_type", "merged_sv_len",
+    "n_programs", "programs", "GT", "mean_VAF",
+    "svim_overlap", "svim_total_overlap", "svim_coord", "svim_GT", "svim_VAF",
+    "cuteSV_overlap", "cuteSV_total_overlap", "cuteSV_coord", "cuteSV_GT", "cuteSV_VAF",
+    "Sniffles2_overlap", "Sniffles2_total_overlap", "Sniffles2_coord", "Sniffles2_GT", "Sniffles2_VAF"
+    ]
+    
     for sorted, merged in file_pairs:
-        bed_DELs = pd.read_csv(sorted, sep='\\t', header=None)
-        bed_merged = pd.read_csv(merged, sep='\\t', header=None)
+        output_file = os.path.splitext(sorted)[0] + "_merged_results.bed"
+
+        # Si no hay DEL para este genotipo, PREMERGE crea vacíos los dos ficheros
+        # (sorted y merged). Basta con que uno esté vacío para escribir solo la cabecera.
+        # Ref: https://pandas.pydata.org/docs/reference/api/pandas.errors.EmptyDataError.html
+        try:
+            bed_DELs = pd.read_csv(sorted, sep='\\t', header=None)
+            bed_merged = pd.read_csv(merged, sep='\\t', header=None)
+        except pd.errors.EmptyDataError:
+            print(f"{sorted} sin llamadas: se escribe solo la cabecera")
+            pd.DataFrame(columns=column_order).to_csv(output_file, index=False, sep="\\t")
+            continue
         
         bed_merged.columns = ["#chr", "start", "end", "program_id"]
         bed_merged["sv_type"] = "DEL"
@@ -100,13 +118,6 @@ process DEL_MERGE {
             bed_merged[str(program + "_GT")] = df_deletions[df_deletions["Program"] == program].groupby("DEL_ID")[["GT"]].agg(lambda x: x.astype(str).str.cat(sep=",") )
             bed_merged[str(program + "_VAF")] = df_deletions[df_deletions["Program"] == program].groupby("DEL_ID")[["VAF"]].agg(lambda x: x.astype(str).str.cat(sep=",") )
         
-        column_order = [
-            "#chr", "start", "end", "program_id", "sv_type", "merged_sv_len",
-            "n_programs", "programs", "GT", "mean_VAF",
-            "svim_overlap", "svim_total_overlap", "svim_coord", "svim_GT", "svim_VAF",
-            "cuteSV_overlap", "cuteSV_total_overlap", "cuteSV_coord", "cuteSV_GT", "cuteSV_VAF",
-            "Sniffles2_overlap", "Sniffles2_total_overlap", "Sniffles2_coord", "Sniffles2_GT", "Sniffles2_VAF"
-        ]
         
         for col in column_order:
             if col not in bed_merged.columns:
@@ -114,7 +125,6 @@ process DEL_MERGE {
         
         bed_merged = bed_merged[column_order]
         
-        output_file = os.path.splitext(sorted)[0] + "_merged_results.bed"
         bed_merged.to_csv(output_file, index=False, sep="\\t")
     """
 }

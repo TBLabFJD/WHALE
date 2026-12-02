@@ -22,12 +22,35 @@ process BND_MERGE {
 
     """
     #!/usr/bin/env python3
-    
+
     import pandas as pd
     import os
-        
+
+    # CAMBIO 1: column_order se define antes del bucle (antes estaba al final)
+    # para poder usarlo también cuando el BED de entrada está vacío
+    column_order = [
+        "#chr", "start", "end", "program_id", "sv_type", "merged_sv_len",
+        "n_programs", "programs", "GT", "mean_VAF",
+        "svim_overlap", "svim_total_overlap", "svim_coord", "svim_GT", "svim_VAF",
+        "cuteSV_overlap", "cuteSV_total_overlap", "cuteSV_coord", "cuteSV_GT", "cuteSV_VAF",
+        "Sniffles2_overlap", "Sniffles2_total_overlap", "Sniffles2_coord", "Sniffles2_GT", "Sniffles2_VAF"
+    ]
+
     for sorted in ["${het_bnd_sorted}", "${hom_bnd_sorted}"]:
-        df = pd.read_csv(sorted, sep="\\t", header=None)
+        # CAMBIO 2: output_file se calcula al principio (antes estaba al final)
+        output_file = os.path.splitext(sorted)[0] + "_merged_results.bed"
+
+        # CAMBIO 3: si el BED está vacío (creado con touch en PREMERGE), read_csv
+        # lanza EmptyDataError. Se escribe un fichero con solo la cabecera para que
+        # POSTMERGE reciba siempre el output, y se pasa al siguiente fichero.
+        # Ref: https://pandas.pydata.org/docs/reference/api/pandas.errors.EmptyDataError.html
+        try:
+            df = pd.read_csv(sorted, sep="\\t", header=None)
+        except pd.errors.EmptyDataError:
+            print(f"{sorted} sin llamadas: se escribe solo la cabecera")
+            pd.DataFrame(columns=column_order).to_csv(output_file, index=False, sep="\\t")
+            continue
+
         df.columns = ["#chr", "start", "end", "program_id", "REF", "ALT", "VAF", "GT"]
         df["end"] = df["start"] + 1
         df["BND_ID"] = df['#chr'].astype(str) + "-" + df["start"].astype(str) + "-" + df["end"].astype(str)
@@ -36,7 +59,7 @@ process BND_MERGE {
         df_bnd = pd.DataFrame(columns=['BND_ID', 'Program', 'ProgramID', 'Individual_coord', 'Merged_BND_LEN', 'Individual_BND_LEN'])
         df_bnd["BND_ID"] = df['#chr'].astype(str) + "-" + df["start"].astype(str) + "-" + df["end"].astype(str)
         df_bnd["chr2"] = df['ALT'].str.extract(r'[\\[\\]](.*?):')
-        
+
         df_bnd["Program"] = df["program_id"].apply(lambda x: x.split(".")[0])
         df_bnd["ProgramID"] = df["program_id"]
         df_bnd["Individual_coord"] = df["program_id"] + ":" + df["#chr"].astype(str) + ":" + (df["start"] + 1).astype(str) + "-" + df['ALT']
@@ -66,12 +89,12 @@ process BND_MERGE {
         merged["programs"] = programs
         merged["GT"] = list(df_bnd.groupby(["BND_ID", "chr2"])["GT"].first())
         merged["mean_VAF"] = list(df_bnd.groupby(["BND_ID", "chr2"])["VAF"].mean())
-        
+
         multiple_gt = df_bnd.groupby(["BND_ID", "chr2"])["GT"].nunique()[lambda x: x > 1].index
-        
+
         check_het = 'het' in sorted.lower()
         check_hom = 'hom' in sorted.lower()
-        
+
         def update_gt(row):
             if (row["BND_ID"], row["chr2"]) in multiple_gt:
                 if row["GT"] == "0/0":
@@ -82,9 +105,9 @@ process BND_MERGE {
                     elif check_hom:
                         return "1/1"
             return row["GT"]
-        
+
         merged["GT"] = merged.apply(update_gt, axis=1)
-        
+
         df_prog = pd.DataFrame()
         for program in list(set(df_bnd["Program"])):
             program_df = df_bnd[df_bnd["Program"] == program]
@@ -104,32 +127,26 @@ process BND_MERGE {
                 df_prog = df_prog_temp
             else:
                 df_prog = df_prog.join(df_prog_temp, how='outer')
-            
+
             df_prog[str(program + "_overlap")] = None
             df_prog[str(program + "_total_overlap")] = None
-        
+
         merged = merged.merge(df_prog, on='BND_ID', how='left')
 
         merged[['#chr', 'start', 'end']] = merged['BND_ID'].str.split('-', expand=True)
-    
+
         cols = ['#chr', 'start', 'end'] + [col for col in merged.columns if col not in ['#chr', 'start', 'end']]
         merged = merged[cols]
 
-        column_order = [
-            "#chr", "start", "end", "program_id", "sv_type", "merged_sv_len",
-            "n_programs", "programs", "GT", "mean_VAF",
-            "svim_overlap", "svim_total_overlap", "svim_coord", "svim_GT", "svim_VAF",
-            "cuteSV_overlap", "cuteSV_total_overlap", "cuteSV_coord", "cuteSV_GT", "cuteSV_VAF",
-            "Sniffles2_overlap", "Sniffles2_total_overlap", "Sniffles2_coord", "Sniffles2_GT", "Sniffles2_VAF"
-        ]
+        # (column_order eliminado de aquí: ahora está al principio)
 
         for col in column_order:
             if col not in merged.columns:
                 merged[col] = pd.NA
-        
+
         merged = merged[column_order]
 
-        output_file = os.path.splitext(sorted)[0] + "_merged_results.bed"
+        # (output_file eliminado de aquí: ahora se calcula al principio del bucle)
         merged.to_csv(output_file, index=False, sep="\\t")
     """
 }
