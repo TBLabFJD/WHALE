@@ -60,7 +60,7 @@ process PREMERGE {
     do
         for sv_type in DEL INV INS BND DUP
         do
-            file_count=\$(ls ${prefix}*\${GT}_\${sv_type}*.bed 2>/dev/null | wc -l)
+            file_count=\$(ls ${prefix}*\${GT}_\${sv_type}*.bed 2>/dev/null | wc -l || true)
             if [ "\${file_count}" -ge 2 ]; then
                 cat ${prefix}*\${GT}_\${sv_type}*.bed > ${prefix}_\${GT}_\${sv_type}_pasted.bed
             elif [ "\${file_count}" -eq 1 ]; then
@@ -72,6 +72,18 @@ process PREMERGE {
                     bedtools merge -c 4 -o collapse -i ${prefix}_\${GT}_\${sv_type}_sorted.bed > ${prefix}_\${GT}_\${sv_type}_merged.bed
                 fi
             fi
+        done
+    done
+    
+    # Garantiza que existen todos los outputs declarados, aunque estén vacíos,
+    # para que el número de elementos por canal sea el mismo en todas las muestras.
+    # En main.nf las variables de bash van escapadas (\$); ${prefix} es Groovy.
+    for GT in hom het; do
+        for sv_type in DEL INV INS BND DUP; do
+            [ -f ${prefix}_\${GT}_\${sv_type}_sorted.bed ] || touch ${prefix}_\${GT}_\${sv_type}_sorted.bed
+        done
+        for sv_type in DEL INV DUP; do
+            [ -f ${prefix}_\${GT}_\${sv_type}_merged.bed ] || touch ${prefix}_\${GT}_\${sv_type}_merged.bed
         done
     done
 

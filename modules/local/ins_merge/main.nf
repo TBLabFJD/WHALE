@@ -26,8 +26,26 @@ process INS_MERGE {
     import pandas as pd
     import os
         
+    column_order = [
+    "#chr", "start", "end", "program_id", "sv_type", "merged_sv_len",
+    "n_programs", "programs", "GT", "mean_VAF",
+    "svim_overlap", "svim_total_overlap", "svim_coord", "svim_GT", "svim_VAF",
+    "cuteSV_overlap", "cuteSV_total_overlap", "cuteSV_coord", "cuteSV_GT", "cuteSV_VAF",
+    "Sniffles2_overlap", "Sniffles2_total_overlap", "Sniffles2_coord", "Sniffles2_GT", "Sniffles2_VAF"
+    ]
+        
     for sorted in ["${het_ins_sorted}", "${hom_ins_sorted}"]:
-        df = pd.read_csv(sorted, sep="\\t", header=None)
+        output_file = os.path.splitext(sorted)[0] + "_merged_results.bed"
+
+        # BED vacío (touch en PREMERGE): escribir solo la cabecera y saltar
+        # Ref: https://pandas.pydata.org/docs/reference/api/pandas.errors.EmptyDataError.html
+        try:
+            df = pd.read_csv(sorted, sep="\\t", header=None)
+        except pd.errors.EmptyDataError:
+            print(f"{sorted} sin llamadas: se escribe solo la cabecera")
+            pd.DataFrame(columns=column_order).to_csv(output_file, index=False, sep="\\t")
+            continue
+
         df.columns = ["#chr", "start", "end", "program_id", "REF", "ALT", "VAF", "GT"]
         df["INS_ID"] = df['#chr'].astype(str) + "-" + df["start"].astype(str) + "-" + df['end'].astype(str)
 
@@ -114,13 +132,6 @@ process INS_MERGE {
         cols = ['#chr', 'start', 'end'] + [col for col in merged.columns if col not in ['#chr', 'start', 'end']]
         merged = merged[cols]
         
-        column_order = [
-            "#chr", "start", "end", "program_id", "sv_type", "merged_sv_len",
-            "n_programs", "programs", "GT", "mean_VAF",
-            "svim_overlap", "svim_total_overlap", "svim_coord", "svim_GT", "svim_VAF",
-            "cuteSV_overlap", "cuteSV_total_overlap", "cuteSV_coord", "cuteSV_GT", "cuteSV_VAF",
-            "Sniffles2_overlap", "Sniffles2_total_overlap", "Sniffles2_coord", "Sniffles2_GT", "Sniffles2_VAF"
-        ]
 
         for col in column_order:
             if col not in merged.columns:
@@ -128,7 +139,6 @@ process INS_MERGE {
         
         merged = merged[column_order]
 
-        output_file = os.path.splitext(sorted)[0] + "_merged_results.bed"
         merged.to_csv(output_file, index=False, sep="\\t")
     """
 }

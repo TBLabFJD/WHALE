@@ -29,9 +29,25 @@ process DUP_MERGE {
         
     file_pairs = [("${het_dup_sorted}", "${het_dup_merged}"), ("${hom_dup_sorted}", "${hom_dup_merged}")]
     
+    column_order = [
+    "#chr", "start", "end", "program_id", "sv_type", "merged_sv_len",
+    "n_programs", "programs", "GT", "mean_VAF",
+    "svim_overlap", "svim_total_overlap", "svim_coord", "svim_GT", "svim_VAF",
+    "cuteSV_overlap", "cuteSV_total_overlap", "cuteSV_coord", "cuteSV_GT", "cuteSV_VAF",
+    "Sniffles2_overlap", "Sniffles2_total_overlap", "Sniffles2_coord", "Sniffles2_GT", "Sniffles2_VAF"
+    ]
+        
     for sorted, merged in file_pairs:
-        bed_DUPs = pd.read_csv(sorted, sep='\\t', header=None)
-        bed_merged = pd.read_csv(merged, sep='\\t', header=None)
+        output_file = os.path.splitext(sorted)[0] + "_merged_results.bed"
+
+        # Sin DUP para este genotipo: escribir solo la cabecera y saltar
+        try:
+            bed_DUPs = pd.read_csv(sorted, sep='\\t', header=None)
+            bed_merged = pd.read_csv(merged, sep='\\t', header=None)
+        except pd.errors.EmptyDataError:
+            print(f"{sorted} sin llamadas: se escribe solo la cabecera")
+            pd.DataFrame(columns=column_order).to_csv(output_file, index=False, sep="\\t")
+            continue
         
         bed_merged.columns = ["#chr", "start", "end", "program_id"]
         bed_merged["sv_type"] = "DUP"
@@ -102,13 +118,7 @@ process DUP_MERGE {
             bed_merged[str(program + "_GT")] = df_duplications[df_duplications["Program"] == program].groupby("DUP_ID")[["GT"]].agg(lambda x: x.astype(str).str.cat(sep=",") )
             bed_merged[str(program + "_VAF")] = df_duplications[df_duplications["Program"] == program].groupby("DUP_ID")[["VAF"]].agg(lambda x: x.astype(str).str.cat(sep=",") )
         
-        column_order = [
-            "#chr", "start", "end", "program_id", "sv_type", "merged_sv_len",
-            "n_programs", "programs", "GT", "mean_VAF",
-            "svim_overlap", "svim_total_overlap", "svim_coord", "svim_GT", "svim_VAF",
-            "cuteSV_overlap", "cuteSV_total_overlap", "cuteSV_coord", "cuteSV_GT", "cuteSV_VAF",
-            "Sniffles2_overlap", "Sniffles2_total_overlap", "Sniffles2_coord", "Sniffles2_GT", "Sniffles2_VAF"
-        ]
+
         
         for col in column_order:
             if col not in bed_merged.columns:
@@ -116,7 +126,6 @@ process DUP_MERGE {
         
         bed_merged = bed_merged[column_order]
         
-        output_file = os.path.splitext(sorted)[0] + "_merged_results.bed"
         bed_merged.to_csv(output_file, index=False, sep="\\t")
     """
 }

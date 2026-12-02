@@ -6,21 +6,18 @@ include { AUTOMAP                } from '../../../modules/local/automap/main'
 include { ENSEMBLVEP_VEP         } from '../../../modules/nf-core/ensemblvep/vep/main'
 include { POSTVEP                } from '../../../modules/local/postvep/main'
 include { MERGETSV               } from '../../../modules/local/mergetsv/main'
+include { FILTER_MAF              } from '../../../modules/local/filter_maf/main'
 
 workflow SNV_ANNOTATION {
 
     take:
     merged_vcf
     fasta
+    maf
 
     main:
     FORMAT2INFO (
         merged_vcf
-    )
-
-    SPLITVCFPVM (
-        merged_vcf,
-        params.n_vcf_variants_split
     )
 
     TABIX_BGZIP (
@@ -65,50 +62,53 @@ workflow SNV_ANNOTATION {
 
     // vep custom
 
-    vep_custom_files = []
+    //vep_custom_files = []
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.kaviar}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.kaviar_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.kaviar}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.kaviar_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.mAF_FJD_COHORT}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.mAF_FJD_COHORT_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.mAF_FJD_COHORT}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.mAF_FJD_COHORT_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.cCRS_DB}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.cCRS_DB_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.cCRS_DB}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.cCRS_DB_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.cLINVAR}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.cLINVAR_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.cLINVAR}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.cLINVAR_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.dENOVO_DB}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.dENOVO_DB_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.dENOVO_DB}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.dENOVO_DB_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.gNOMADe_cov}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.gNOMADe_cov_tbi}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.gNOMADe}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.gNOMADe_tbi}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.gNOMADg_cov}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.gNOMADg_cov_tbi}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.gNOMADg}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.gNOMADg_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.gNOMADe_cov}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.gNOMADe_cov_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.gNOMADe}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.gNOMADe_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.gNOMADg_cov}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.gNOMADg_cov_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.gNOMADg}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.gNOMADg_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.mutScore}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.mutScore_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.mutScore}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.mutScore_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.spliceAI_SNV}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.spliceAI_SNV_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.spliceAI_SNV}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.spliceAI_SNV_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.spliceAI_INDEL}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.spliceAI_INDEL_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.spliceAI_INDEL}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.spliceAI_INDEL_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.REVEL}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.REVEL_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.REVEL}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.REVEL_tbi}", checkIfExists: true))
 
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.CSVS_dir}/${params.cSVS}", checkIfExists: true))
-    vep_custom_files.add(file("${params.vep_annotation_dir}/${params.CSVS_dir}/${params.cSVS_tbi}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.CSVS_dir}/${params.cSVS}", checkIfExists: true))
+    vep_plugin_files.add(file("${params.vep_annotation_dir}/${params.CSVS_dir}/${params.cSVS_tbi}", checkIfExists: true))
 
-    vep_custom_files_all = vep_custom_files ? channel.fromPath(vep_custom_files).collect() : channel.empty()
+    vep_plugin_files_all = vep_plugin_files ? channel.fromPath(vep_plugin_files).collect() : channel.empty()
 
-    vcf_vep = SPLITVCFPVM.out.vcfs.transpose().combine(sample_info, by: 0).combine(vep_custom_files_all.toList()) // [[meta, vcf], split, [format2info_files], [custom_files]]
+    vcf_vep = merged_vcf.transpose().combine(sample_info, by: 0)//.combine(vep_custom_files_all.toList()) // [[meta, vcf], split, [format2info_files], [custom_files]]
+
+    vcf_vep.view()
+    vep_plugin_files_all.view()
 
     ENSEMBLVEP_VEP (
         vcf_vep,
@@ -118,6 +118,11 @@ workflow SNV_ANNOTATION {
         params.vep_cache, 
         fasta,
         vep_plugin_files_all
+    )
+
+    FILTER_MAF (
+        ENSEMBLVEP_VEP.out.tab,
+        maf
     )
     
     dbNSFP_gene_path = "${params.vep_annotation_gene_dir}/${params.dbNSFP_gene}"
@@ -135,7 +140,18 @@ workflow SNV_ANNOTATION {
     tissue_expression_path = "${params.vep_annotation_gene_dir}/${params.tissue_expression}"
     tissue_expression = tissue_expression_path ? channel.fromPath(tissue_expression_path).collect() : channel.empty()
     
-    postvep_input = ENSEMBLVEP_VEP.out.tsv.groupTuple().join(AUTOMAP.out.roh_automap)
+    //postvep_input = ENSEMBLVEP_VEP.out.tsv.groupTuple().join(AUTOMAP.out.roh_automap)
+
+        // Create a complete channel with all metadata from VEP output
+    postvep_input = FILTER_MAF.out.maf_filtered
+        .join(AUTOMAP.out.roh_automap, remainder: true)
+        .map { meta, vep_file, automap_file ->
+            // Replace null automap_file with empty list
+            automap_file = automap_file ?: []
+            [meta, vep_file, automap_file]
+        }
+
+    postvep_input.view()
 
     POSTVEP (
         postvep_input,
